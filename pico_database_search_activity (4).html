@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PICO Database Search Activity</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #0f2044; --navy-mid: #1a3460; --navy-light: #e8edf5;
+    --amber: #d48b20; --amber-light: #fdf3e0;
+    --teal: #147a6e; --teal-light: #e2f3f1;
+    --slate-light: #f7f8fa; --border: #d8dde6;
+    --success: #2d7a4f;
+    --white: #ffffff; --text: #1c2a3a; --text-muted: #6b7a8d;
+    --radius: 10px; --radius-lg: 16px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: #f0f3f8; color: var(--text); min-height: 100vh; }
+  .header { background: var(--navy); color: white; padding: 2.5rem 2rem 2rem; position: relative; overflow: hidden; }
+  .header::before { content:''; position:absolute; top:-60px; right:-60px; width:220px; height:220px; border-radius:50%; background:rgba(255,255,255,0.04); }
+  .header::after  { content:''; position:absolute; bottom:-40px; left:30%; width:140px; height:140px; border-radius:50%; background:rgba(255,255,255,0.03); }
+  .header-tag { display:inline-block; background:var(--amber); color:white; font-size:11px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; padding:4px 12px; border-radius:4px; margin-bottom:1rem; }
+  .header h1 { font-family:'Playfair Display',serif; font-size:2rem; font-weight:600; line-height:1.25; margin-bottom:.5rem; max-width:700px; }
+  .header-sub { font-size:14px; color:rgba(255,255,255,.65); font-weight:300; max-width:600px; }
+  .header-meta { display:flex; gap:2rem; margin-top:1.5rem; flex-wrap:wrap; }
+  .meta-item { display:flex; align-items:center; gap:6px; font-size:13px; color:rgba(255,255,255,.75); }
+  .meta-dot { width:6px; height:6px; border-radius:50%; background:var(--amber); }
+  .progress-bar-container { background:var(--navy-mid); padding:1rem 2rem; display:flex; align-items:center; gap:1rem; }
+  .progress-track { flex:1; height:4px; background:rgba(255,255,255,.15); border-radius:2px; overflow:hidden; }
+  .progress-fill { height:100%; background:var(--amber); border-radius:2px; transition:width .5s ease; }
+  .progress-label { font-size:12px; color:rgba(255,255,255,.65); white-space:nowrap; min-width:80px; text-align:right; }
+  .step-indicators { display:flex; gap:6px; }
+  .step-dot { width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.2); transition:background .3s; cursor:pointer; }
+  .step-dot.active { background:var(--amber); }
+  .step-dot.done   { background:rgba(255,255,255,.5); }
+  .main { max-width:860px; margin:0 auto; padding:2rem 1.5rem 4rem; }
+  .step-card { display:none; background:white; border-radius:var(--radius-lg); border:1px solid var(--border); overflow:hidden; animation:fadeIn .35s ease; }
+  .step-card.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .step-header { padding:1.75rem 2rem 1.25rem; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; gap:1.25rem; }
+  .step-num { width:44px; height:44px; border-radius:50%; background:var(--navy); color:white; display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:18px; font-weight:600; flex-shrink:0; margin-top:2px; }
+  .step-header-text h2 { font-family:'Playfair Display',serif; font-size:1.35rem; font-weight:600; color:var(--navy); margin-bottom:4px; }
+  .step-header-text p { font-size:13.5px; color:var(--text-muted); line-height:1.5; }
+  .step-body { padding:2rem; }
+  .scenario-box { background:var(--navy-light); border-left:3px solid var(--navy); border-radius:0 var(--radius) var(--radius) 0; padding:1.25rem 1.5rem; margin-bottom:2rem; }
+  .scenario-box .label { font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:.1em; color:var(--navy); margin-bottom:.5rem; }
+  .scenario-box p { font-size:14.5px; line-height:1.7; color:var(--text); }
+  .info-card { background:var(--teal-light); border:1px solid #c0e2de; border-radius:var(--radius); padding:1rem 1.25rem; margin-bottom:1.5rem; font-size:13.5px; color:var(--teal); line-height:1.6; }
+  .pico-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:1.75rem; }
+  .pico-cell { border:1px solid var(--border); border-radius:var(--radius); padding:1rem 1.25rem; }
+  .pico-cell-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .pico-letter { width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:16px; font-weight:600; }
+  .pico-letter.P { background:#e8edf5; color:var(--navy); }
+  .pico-letter.I { background:var(--amber-light); color:var(--amber); }
+  .pico-letter.C { background:var(--teal-light); color:var(--teal); }
+  .pico-letter.O { background:#f3e8f5; color:#7a3d9a; }
+  .pico-cell-label { font-size:13px; font-weight:500; color:var(--text); }
+  .pico-cell-sub   { font-size:11px; color:var(--text-muted); }
+  textarea { width:100%; border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; font-family:'DM Sans',sans-serif; font-size:14px; color:var(--text); resize:vertical; transition:border-color .2s; background:var(--white); line-height:1.6; }
+  textarea:focus { outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(15,32,68,.08); }
+  input[type="text"], input[type="number"] { border:1px solid var(--border); border-radius:var(--radius); padding:10px 14px; font-family:'DM Sans',sans-serif; font-size:14px; color:var(--text); transition:border-color .2s; background:var(--white); }
+  input[type="text"]:focus, input[type="number"]:focus { outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(15,32,68,.08); }
+  .form-label { font-size:13px; font-weight:500; color:var(--text); margin-bottom:6px; display:block; }
+  .form-hint  { font-size:12px; color:var(--text-muted); margin-top:5px; }
+  .form-group { margin-bottom:1.5rem; }
+  .keyword-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:1.5rem; }
+  .keyword-cell { border:1px solid var(--border); border-radius:var(--radius); padding:1rem; }
+  .keyword-cell .kc-head { font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:.07em; color:var(--text-muted); margin-bottom:8px; }
+  .bool-table { width:100%; border-collapse:collapse; font-size:13.5px; margin-bottom:1.5rem; border-radius:var(--radius); overflow:hidden; border:1px solid var(--border); }
+  .bool-table th { background:var(--navy); color:white; padding:10px 14px; text-align:left; font-weight:500; font-size:12px; letter-spacing:.04em; }
+  .bool-table td { padding:10px 14px; border-top:1px solid var(--border); vertical-align:top; line-height:1.5; }
+  .bool-table tr:nth-child(even) td { background:var(--slate-light); }
+  .bool-badge { display:inline-block; padding:2px 8px; border-radius:4px; font-family:'DM Mono',monospace; font-size:12px; }
+  .bool-and { background:#e8edf5; color:var(--navy); }
+  .bool-or  { background:var(--amber-light); color:#a06810; }
+  .bool-not { background:#fce8e8; color:#a32d2d; }
+  .db-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:1.5rem; }
+  .db-option { border:1.5px solid var(--border); border-radius:var(--radius); padding:12px 14px; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:10px; background:white; }
+  .db-option:hover, .db-option.selected { border-color:var(--navy); background:var(--navy-light); }
+  .db-checkbox { width:18px; height:18px; border-radius:4px; border:1.5px solid var(--border); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+  .db-option.selected .db-checkbox { background:var(--navy); border-color:var(--navy); }
+  .db-check-icon { display:none; }
+  .db-option.selected .db-check-icon { display:block; }
+  .db-name { font-size:13.5px; font-weight:500; color:var(--text); }
+  .db-type { font-size:11px; color:var(--text-muted); }
+  .submit-btn { display:inline-flex; align-items:center; gap:8px; background:var(--navy); color:white; border:none; padding:13px 24px; border-radius:var(--radius); font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500; cursor:pointer; transition:all .2s; }
+  .submit-btn:hover { background:var(--navy-mid); transform:translateY(-1px); }
+  .submit-btn:disabled { opacity:.75; cursor:not-allowed; transform:none; }
+  .submit-btn .btn-icon { width:18px; height:18px; border-radius:50%; background:rgba(255,255,255,.2); display:flex; align-items:center; justify-content:center; font-size:11px; }
+  .next-btn { display:none; align-items:center; gap:8px; background:var(--teal); color:white; border:none; padding:13px 24px; border-radius:var(--radius); font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500; cursor:pointer; margin-left:12px; transition:all .2s; }
+  .next-btn.visible { display:inline-flex; }
+  .next-btn:hover { background:#0f5e55; transform:translateY(-1px); }
+  .step-nav { display:flex; align-items:center; justify-content:space-between; padding:1.25rem 2rem; border-top:1px solid var(--border); background:var(--slate-light); }
+  .timing-badge { display:inline-flex; align-items:center; gap:6px; background:var(--amber-light); border:1px solid #f0d4a0; color:var(--amber); font-size:12px; font-weight:500; padding:5px 12px; border-radius:20px; }
+  .section-divider { border:none; border-top:1px solid var(--border); margin:1.75rem 0; }
+  .highlight-box { background:var(--amber-light); border:1px solid #f0d4a0; border-radius:var(--radius); padding:1rem 1.25rem; font-size:13.5px; color:#7a5210; line-height:1.65; margin-bottom:1.5rem; }
+  .summary-section { display:none; }
+  .summary-section.visible { display:block; }
+  .summary-grid { display:grid; gap:14px; margin-top:1.5rem; }
+  .summary-item { border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .summary-item-head { background:var(--navy-light); padding:8px 14px; font-size:12px; font-weight:500; text-transform:uppercase; letter-spacing:.07em; color:var(--navy); }
+  .summary-item-body { padding:12px 14px; font-size:13.5px; line-height:1.6; color:var(--text); background:white; }
+  .final-submit-btn { display:block; width:100%; background:var(--navy); color:white; border:none; padding:15px 24px; border-radius:var(--radius); font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:600; cursor:pointer; margin-top:2rem; transition:all .2s; letter-spacing:.02em; }
+  .final-submit-btn:hover { background:var(--navy-mid); }
+  @media(max-width:600px) { .pico-grid,.keyword-grid{grid-template-columns:1fr} .header h1{font-size:1.5rem} .step-body,.step-header{padding:1.25rem} }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-tag">Nursing Informatics · EBP Assignment</div>
+  <h1>Evidence-Based Practice:<br>Database Search for PICO Questions</h1>
+  <p class="header-sub">An interactive, stepwise activity on constructing clinical database searches to evaluate community program effectiveness in managing A1C levels.</p>
+  <div class="header-meta">
+    <div class="meta-item"><div class="meta-dot"></div> 5 Milestones</div>
+    <div class="meta-item"><div class="meta-dot"></div> ~20 Minutes</div>
+    <div class="meta-item"><div class="meta-dot"></div> Self-Paced</div>
+  </div>
+</div>
+
+<div class="progress-bar-container">
+  <div class="step-indicators">
+    <div class="step-dot active" onclick="goToStep(0)"></div>
+    <div class="step-dot" onclick="goToStep(1)"></div>
+    <div class="step-dot" onclick="goToStep(2)"></div>
+    <div class="step-dot" onclick="goToStep(3)"></div>
+    <div class="step-dot" onclick="goToStep(4)"></div>
+  </div>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width:20%"></div>
+  </div>
+  <div class="progress-label" id="progressLabel">Step 1 of 5</div>
+</div>
+
+<div class="main">
+
+  <!-- STEP 1 -->
+  <div class="step-card active" id="step-0">
+    <div class="step-header">
+      <div class="step-num">1</div>
+      <div class="step-header-text">
+        <h2>Deconstructing the Clinical Scenario into PICO</h2>
+        <p>Read the patient scenario below, then identify each component of the PICO framework. This structured approach is the foundation of every effective database search.</p>
+      </div>
+    </div>
+    <div class="step-body">
+      <div class="scenario-box">
+        <div class="label">Clinical Scenario</div>
+        <p>A public health nurse working in a federally qualified health center (FQHC) notices that many patients with Type 2 diabetes in the surrounding low-income urban community have persistently elevated A1C levels (≥8%). The nurse wonders whether structured community-based diabetes management programs — such as peer educator programs, community health worker (CHW) interventions, or group medical visits held outside of clinical settings — are more effective at reducing A1C levels compared to receiving standard individual clinic-based care alone.</p>
+      </div>
+      <div class="info-card">
+        <strong>PICO Framework Reminder:</strong><br>
+        <strong>P</strong> = Population/Patient &nbsp;|&nbsp; <strong>I</strong> = Intervention &nbsp;|&nbsp; <strong>C</strong> = Comparison &nbsp;|&nbsp; <strong>O</strong> = Outcome.<br>
+        Be as specific as possible — precision now leads to better search results later.
+      </div>
+      <div class="pico-grid">
+        <div class="pico-cell">
+          <div class="pico-cell-header">
+            <div class="pico-letter P">P</div>
+            <div><div class="pico-cell-label">Population</div><div class="pico-cell-sub">Who are the patients/participants?</div></div>
+          </div>
+          <textarea id="pico_p" rows="3" placeholder="Describe the specific population in the scenario..."></textarea>
+        </div>
+        <div class="pico-cell">
+          <div class="pico-cell-header">
+            <div class="pico-letter I">I</div>
+            <div><div class="pico-cell-label">Intervention</div><div class="pico-cell-sub">What is the main intervention?</div></div>
+          </div>
+          <textarea id="pico_i" rows="3" placeholder="Describe the intervention being studied..."></textarea>
+        </div>
+        <div class="pico-cell">
+          <div class="pico-cell-header">
+            <div class="pico-letter C">C</div>
+            <div><div class="pico-cell-label">Comparison</div><div class="pico-cell-sub">What is it being compared to?</div></div>
+          </div>
+          <textarea id="pico_c" rows="3" placeholder="Describe what the intervention is compared against..."></textarea>
+        </div>
+        <div class="pico-cell">
+          <div class="pico-cell-header">
+            <div class="pico-letter O">O</div>
+            <div><div class="pico-cell-label">Outcome</div><div class="pico-cell-sub">What is the measurable result?</div></div>
+          </div>
+          <textarea id="pico_o" rows="3" placeholder="Describe the primary outcome of interest..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="step-nav">
+      <div class="timing-badge">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#d48b20" stroke-width="1.3"/><path d="M8 4.5v4l2.5 1.5" stroke="#d48b20" stroke-width="1.3" stroke-linecap="round"/></svg>
+        ~4 minutes
+      </div>
+      <div>
+        <button class="submit-btn" onclick="submitStep(0)"><span class="btn-icon">✓</span> Submit Milestone 1</button>
+        <button class="next-btn" id="next-0" onclick="goToStep(1)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step-card" id="step-1">
+    <div class="step-header">
+      <div class="step-num">2</div>
+      <div class="step-header-text">
+        <h2>Formulate the PICO Question &amp; Identify Search Terms</h2>
+        <p>Synthesize your PICO components into a single searchable clinical question, and identify keywords and MeSH terms for each element.</p>
+      </div>
+    </div>
+    <div class="step-body">
+      <div class="form-group">
+        <label class="form-label">Formulate your full PICO question as a single sentence:</label>
+        <textarea id="pico_question" rows="3" placeholder="In adults with Type 2 diabetes and elevated A1C levels..."></textarea>
+        <div class="form-hint">Write it in the format: "In [P], does [I] compared to [C] result in [O]?"</div>
+      </div>
+      <hr class="section-divider">
+      <div class="highlight-box">
+        <strong>MeSH Terms vs. Keywords:</strong> MeSH (Medical Subject Headings) are standardized vocabulary terms used by PubMed/MEDLINE. Keywords are natural language terms used in databases like CINAHL or Google Scholar. Use both for thorough coverage. For example, the keyword "blood sugar control" maps to the MeSH term <em>"Glycated Hemoglobin A"</em>.
+      </div>
+      <div class="keyword-grid">
+        <div class="keyword-cell">
+          <div class="kc-head">P — Population terms</div>
+          <textarea id="kw_p" rows="3" placeholder="Keywords: e.g., Type 2 diabetes, diabetic adults&#10;MeSH: e.g., Diabetes Mellitus, Type 2"></textarea>
+        </div>
+        <div class="keyword-cell">
+          <div class="kc-head">I — Intervention terms</div>
+          <textarea id="kw_i" rows="3" placeholder="Keywords: e.g., community health program, peer education&#10;MeSH: e.g., Community Health Services, Patient Education as Topic"></textarea>
+        </div>
+        <div class="keyword-cell">
+          <div class="kc-head">C — Comparison terms</div>
+          <textarea id="kw_c" rows="3" placeholder="Keywords: e.g., standard care, usual clinical care&#10;MeSH: e.g., Standard of Care, Primary Health Care"></textarea>
+        </div>
+        <div class="keyword-cell">
+          <div class="kc-head">O — Outcome terms</div>
+          <textarea id="kw_o" rows="3" placeholder="Keywords: e.g., A1C reduction, HbA1c, glycemic control&#10;MeSH: e.g., Glycated Hemoglobin A, Blood Glucose"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="step-nav">
+      <div class="timing-badge">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#d48b20" stroke-width="1.3"/><path d="M8 4.5v4l2.5 1.5" stroke="#d48b20" stroke-width="1.3" stroke-linecap="round"/></svg>
+        ~5 minutes
+      </div>
+      <div>
+        <button class="submit-btn" onclick="submitStep(1)"><span class="btn-icon">✓</span> Submit Milestone 2</button>
+        <button class="next-btn" id="next-1" onclick="goToStep(2)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step-card" id="step-2">
+    <div class="step-header">
+      <div class="step-num">3</div>
+      <div class="step-header-text">
+        <h2>Construct a Boolean Search String</h2>
+        <p>Use Boolean operators (AND, OR, NOT) and search techniques to build a complete, replicable database search string.</p>
+      </div>
+    </div>
+    <div class="step-body">
+      <table class="bool-table">
+        <thead>
+          <tr><th>Operator</th><th>Function</th><th>Example in this topic</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="bool-badge bool-and">AND</span></td>
+            <td>Narrows results — both terms must appear</td>
+            <td>"diabetes" <span class="bool-badge bool-and">AND</span> "community program"</td>
+          </tr>
+          <tr>
+            <td><span class="bool-badge bool-or">OR</span></td>
+            <td>Broadens results — either term may appear</td>
+            <td>"HbA1c" <span class="bool-badge bool-or">OR</span> "A1C" <span class="bool-badge bool-or">OR</span> "glycated hemoglobin"</td>
+          </tr>
+          <tr>
+            <td><span class="bool-badge bool-not">NOT</span></td>
+            <td>Excludes results containing a term</td>
+            <td><span class="bool-badge bool-not">NOT</span> "Type 1 diabetes"</td>
+          </tr>
+          <tr>
+            <td style="font-family:'DM Mono',monospace;font-size:12px;">" "</td>
+            <td>Phrase searching — keeps words together</td>
+            <td>"community health worker"</td>
+          </tr>
+          <tr>
+            <td style="font-family:'DM Mono',monospace;font-size:12px;">*</td>
+            <td>Truncation — finds word variants</td>
+            <td>diabet* finds diabetes, diabetic, diabetics</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="form-group">
+        <label class="form-label">Construct your full Boolean search string below:</label>
+        <textarea id="search_string" rows="5" placeholder='Example structure:&#10;("Type 2 diabetes" OR "T2DM" OR "diabetes mellitus") AND ("community program" OR "peer educator" OR "community health worker") AND ("A1C" OR "HbA1c" OR "glycemic control")'></textarea>
+        <div class="form-hint">Use parentheses to group OR terms for each PICO element, then connect groups with AND.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">What limiters (filters) would you apply to this search, and why?</label>
+        <textarea id="limiters" rows="3" placeholder="e.g., Publication date: 2014–2024; Language: English; Study type: Randomized controlled trial or systematic review; Peer-reviewed only..."></textarea>
+        <div class="form-hint">Consider: date range, language, study design, age group, publication type.</div>
+      </div>
+    </div>
+    <div class="step-nav">
+      <div class="timing-badge">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#d48b20" stroke-width="1.3"/><path d="M8 4.5v4l2.5 1.5" stroke="#d48b20" stroke-width="1.3" stroke-linecap="round"/></svg>
+        ~5 minutes
+      </div>
+      <div>
+        <button class="submit-btn" onclick="submitStep(2)"><span class="btn-icon">✓</span> Submit Milestone 3</button>
+        <button class="next-btn" id="next-2" onclick="goToStep(3)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step-card" id="step-3">
+    <div class="step-header">
+      <div class="step-num">4</div>
+      <div class="step-header-text">
+        <h2>Select Appropriate Databases &amp; Justify Your Choices</h2>
+        <p>Not all databases are equal. Selecting the right sources is critical to finding high-quality, relevant nursing and public health evidence.</p>
+      </div>
+    </div>
+    <div class="step-body">
+      <div class="info-card">Select <strong>at least two</strong> databases you would search for this PICO question. Then explain why each is appropriate.</div>
+      <div class="db-options">
+        <div class="db-option" onclick="toggleDB(this,'PubMed/MEDLINE')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">PubMed / MEDLINE</div><div class="db-type">Biomedical &amp; clinical</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'CINAHL')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">CINAHL</div><div class="db-type">Nursing &amp; allied health</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'Cochrane Library')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">Cochrane Library</div><div class="db-type">Systematic reviews</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'Embase')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">Embase</div><div class="db-type">European &amp; pharmacological</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'PsycINFO')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">PsycINFO</div><div class="db-type">Behavioral &amp; mental health</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'ERIC')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">ERIC</div><div class="db-type">Education research</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'Scopus')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">Scopus</div><div class="db-type">Multidisciplinary</div></div>
+        </div>
+        <div class="db-option" onclick="toggleDB(this,'Gray Literature / CDC reports')">
+          <div class="db-checkbox"><svg class="db-check-icon" width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+          <div><div class="db-name">Gray Literature</div><div class="db-type">CDC, WHO, govt reports</div></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Explain your database selection — why are these the right sources for this PICO question?</label>
+        <textarea id="db_rationale" rows="4" placeholder="For example: CINAHL is ideal because this is a nursing-led intervention question. PubMed/MEDLINE provides broad coverage of clinical diabetes research and includes MeSH indexing for precise retrieval..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">What one database would you NOT prioritize for this search, and why?</label>
+        <textarea id="db_exclude" rows="2" placeholder="e.g., I would not prioritize PsycINFO because this question is primarily biomedical rather than behavioral..."></textarea>
+      </div>
+    </div>
+    <div class="step-nav">
+      <div class="timing-badge">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#d48b20" stroke-width="1.3"/><path d="M8 4.5v4l2.5 1.5" stroke="#d48b20" stroke-width="1.3" stroke-linecap="round"/></svg>
+        ~4 minutes
+      </div>
+      <div>
+        <button class="submit-btn" onclick="submitStep(3)"><span class="btn-icon">✓</span> Submit Milestone 4</button>
+        <button class="next-btn" id="next-3" onclick="goToStep(4)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step-card" id="step-4">
+    <div class="step-header">
+      <div class="step-num">5</div>
+      <div class="step-header-text">
+        <h2>Conduct Your Search &amp; Reflect on the Results</h2>
+        <p>Use the search string and databases you built in prior milestones to conduct a real search. Log what you find, then complete a focused critical reflection before final submission.</p>
+      </div>
+    </div>
+    <div class="step-body">
+      <div style="background:var(--navy);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.75rem;">
+        <div style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.5);margin-bottom:.75rem;">Part A — Conduct Your Search</div>
+        <p style="font-size:14px;color:rgba(255,255,255,.85);line-height:1.65;margin-bottom:1.25rem;">Your work from Milestones 2–4 is summarized below. Open your chosen database(s) in a new tab, enter your search string, and log the results here.</p>
+        <div style="background:rgba(255,255,255,.07);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:.75rem;">
+          <div style="font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.45);margin-bottom:6px;">Your PICO Question (from Milestone 2)</div>
+          <div id="recap_question" style="font-size:13.5px;color:rgba(255,255,255,.9);line-height:1.6;font-style:italic;">— Complete Milestone 2 to see your question here —</div>
+        </div>
+        <div style="background:rgba(255,255,255,.07);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:.75rem;">
+          <div style="font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.45);margin-bottom:6px;">Your Boolean Search String (from Milestone 3)</div>
+          <div id="recap_string" style="font-family:'DM Mono',monospace;font-size:12.5px;color:rgba(255,255,255,.9);line-height:1.7;word-break:break-word;">— Complete Milestone 3 to see your search string here —</div>
+        </div>
+        <div style="background:rgba(255,255,255,.07);border-radius:var(--radius);padding:1rem 1.25rem;">
+          <div style="font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.45);margin-bottom:6px;">Your Selected Databases (from Milestone 4)</div>
+          <div id="recap_dbs" style="font-size:13.5px;color:rgba(255,255,255,.9);line-height:1.6;">— Complete Milestone 4 to see your databases here —</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Search Log — Record your results for each database searched:</label>
+        <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:8px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
+            <thead>
+              <tr style="background:var(--navy-light);">
+                <th style="padding:10px 14px;text-align:left;font-weight:500;font-size:12px;color:var(--navy);border-bottom:1px solid var(--border);width:28%;">Database Used</th>
+                <th style="padding:10px 14px;text-align:left;font-weight:500;font-size:12px;color:var(--navy);border-bottom:1px solid var(--border);width:22%;">Total Results</th>
+                <th style="padding:10px 14px;text-align:left;font-weight:500;font-size:12px;color:var(--navy);border-bottom:1px solid var(--border);width:50%;">Limiters / Filters Applied</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="text" id="log_db_1" placeholder="e.g., PubMed" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="number" id="log_count_1" placeholder="e.g., 142" min="0" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="text" id="log_filters_1" placeholder="e.g., 2015–2024, English, RCT" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+              </tr>
+              <tr>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="text" id="log_db_2" placeholder="e.g., CINAHL" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="number" id="log_count_2" placeholder="e.g., 87" min="0" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><input type="text" id="log_filters_2" placeholder="e.g., Peer-reviewed, full text" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+              </tr>
+              <tr>
+                <td style="padding:8px 10px;"><input type="text" id="log_db_3" placeholder="Optional 3rd database" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;"><input type="number" id="log_count_3" placeholder="—" min="0" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+                <td style="padding:8px 10px;"><input type="text" id="log_filters_3" placeholder="—" style="border:none;background:transparent;width:100%;font-size:13px;padding:2px;font-family:'DM Sans',sans-serif;color:var(--text);"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="form-hint">Enter results before and after applying limiters if you wish to show how filters changed your yield.</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Describe any modifications you made to your search string once you saw the initial results:</label>
+        <textarea id="search_modifications" rows="3" placeholder="e.g., I removed the NOT 'Type 1 diabetes' term because it was inadvertently excluding comparative studies. I also added 'glycemic management' as a synonym, which increased results from 34 to 89..."></textarea>
+        <div class="form-hint">If your search needed no modification, explain why the initial string performed well.</div>
+      </div>
+
+      <hr class="section-divider">
+
+      <div style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted);margin-bottom:1.25rem;">Part B — Critical Reflection</div>
+
+      <div class="form-group">
+        <label class="form-label">1. Based on your actual search results, were your results clinically useful? Describe the volume and apparent relevance of what you retrieved, and what you would change about your search strategy.</label>
+        <textarea id="reflection_1" rows="4" placeholder="e.g., My PubMed search returned 142 results before limiters and 38 after. The titles suggest a good mix of RCTs and systematic reviews. However, many articles focused on clinical settings rather than community programs, suggesting I may need to add more specific intervention terms such as 'peer support program' or 'lay health advisor'..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">2. How does this evidence search inform your nursing practice? Briefly describe one clinical or policy implication of the evidence you found (or would expect to find) on community A1C programs.</label>
+        <textarea id="reflection_3" rows="4" placeholder="e.g., If community-based CHW programs are supported by strong evidence, nurses in FQHCs could advocate for their implementation as a supplement to clinic-based care — particularly for patients with transportation barriers or low health literacy. This has implications for care coordination roles and discharge planning..."></textarea>
+      </div>
+
+      <hr class="section-divider">
+
+      <div class="summary-section" id="summarySection">
+        <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--navy);margin-bottom:1rem;">Your Complete Submission Summary</h3>
+        <div class="summary-grid" id="summaryGrid"></div>
+        <button class="final-submit-btn" onclick="finalSubmit()">Submit Complete Assignment ✓</button>
+      </div>
+    </div>
+    <div class="step-nav">
+      <div class="timing-badge">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#d48b20" stroke-width="1.3"/><path d="M8 4.5v4l2.5 1.5" stroke="#d48b20" stroke-width="1.3" stroke-linecap="round"/></svg>
+        ~5 minutes
+      </div>
+      <div>
+        <button class="submit-btn" onclick="submitStep(4)"><span class="btn-icon">✓</span> Submit Milestone 5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completion -->
+  <div id="completionCard" style="display:none;background:var(--navy);border-radius:var(--radius-lg);padding:3rem 2rem;text-align:center;margin-top:1.5rem;color:white;">
+    <div style="width:64px;height:64px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem;font-size:28px;">✓</div>
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.75rem;margin-bottom:.75rem;">Assignment Complete</h2>
+    <p style="color:rgba(255,255,255,.7);max-width:480px;margin:0 auto 1.5rem;font-size:15px;line-height:1.65;">Well done. You have successfully constructed a PICO question, identified search terms and MeSH headings, built a Boolean search string, selected appropriate databases, conducted a live search, and reflected critically on your findings.</p>
+    <div style="display:inline-flex;gap:1.5rem;flex-wrap:wrap;justify-content:center;">
+      <div style="background:rgba(255,255,255,.1);border-radius:var(--radius);padding:1rem 1.5rem;">
+        <div style="font-size:2rem;font-weight:600;font-family:'Playfair Display',serif;">5/5</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:4px;">Milestones</div>
+      </div>
+      <div style="background:rgba(255,255,255,.1);border-radius:var(--radius);padding:1rem 1.5rem;">
+        <div style="font-size:2rem;font-weight:600;font-family:'Playfair Display',serif;" id="finalTimeDisplay">—</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:4px;">Minutes</div>
+      </div>
+    </div>
+    <p style="margin-top:2rem;font-size:13px;color:rgba(255,255,255,.5);">Screenshot or save this page to submit to your course management system.</p>
+  </div>
+
+</div>
+
+<script>
+  let currentStep = 0;
+  const totalSteps = 5;
+  const selectedDBs = new Set();
+  const stepStart = Date.now();
+
+  function updateProgress() {
+    const pct = Math.round(((currentStep + 1) / totalSteps) * 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressLabel').textContent = 'Step ' + (currentStep + 1) + ' of ' + totalSteps;
+    document.querySelectorAll('.step-dot').forEach(function(d, i) {
+      d.className = 'step-dot' + (i === currentStep ? ' active' : (i < currentStep ? ' done' : ''));
+    });
+  }
+
+  function goToStep(n) {
+    document.getElementById('step-' + currentStep).classList.remove('active');
+    currentStep = n;
+    document.getElementById('step-' + currentStep).classList.add('active');
+    updateProgress();
+    if (n === 4) { populateRecap(); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function populateRecap() {
+    var q = document.getElementById('pico_question').value.trim();
+    var s = document.getElementById('search_string').value.trim();
+    var dbs = Array.from(selectedDBs);
+    document.getElementById('recap_question').textContent = q || '— Complete Milestone 2 to see your question here —';
+    document.getElementById('recap_string').textContent   = s || '— Complete Milestone 3 to see your search string here —';
+    document.getElementById('recap_dbs').textContent      = dbs.length ? dbs.join(', ') : '— Complete Milestone 4 to see your databases here —';
+  }
+
+  function toggleDB(el, name) {
+    el.classList.toggle('selected');
+    if (el.classList.contains('selected')) { selectedDBs.add(name); }
+    else { selectedDBs.delete(name); }
+  }
+
+  function submitStep(stepNum) {
+    var allBtns = document.querySelectorAll('.submit-btn');
+    var btn = allBtns[stepNum];
+    btn.innerHTML = '<span class="btn-icon">✓</span> Submitted';
+    btn.style.background = '#2d7a4f';
+    btn.disabled = true;
+    var nextBtn = document.getElementById('next-' + stepNum);
+    if (nextBtn) { nextBtn.classList.add('visible'); }
+    if (stepNum === 4) {
+      buildSummary();
+      document.getElementById('summarySection').classList.add('visible');
+    }
+  }
+
+  function v(id) {
+    var el = document.getElementById(id);
+    return el ? (el.value.trim() || '—') : '—';
+  }
+
+  function buildSummary() {
+    var grid = document.getElementById('summaryGrid');
+    var logRows = [1, 2, 3].map(function(i) {
+      var db = document.getElementById('log_db_' + i).value.trim();
+      var ct = document.getElementById('log_count_' + i).value.trim();
+      var fl = document.getElementById('log_filters_' + i).value.trim();
+      return db ? db + ': ' + (ct || '?') + ' results (' + (fl || 'no filters noted') + ')' : null;
+    }).filter(Boolean).join('\n') || '—';
+
+    var items = [
+      { label: 'PICO Breakdown',                  value: 'P: ' + v('pico_p') + '\nI: ' + v('pico_i') + '\nC: ' + v('pico_c') + '\nO: ' + v('pico_o') },
+      { label: 'PICO Question',                   value: v('pico_question') },
+      { label: 'Keywords & MeSH Terms',           value: 'P: ' + v('kw_p') + '\nI: ' + v('kw_i') + '\nC: ' + v('kw_c') + '\nO: ' + v('kw_o') },
+      { label: 'Boolean Search String',           value: v('search_string') },
+      { label: 'Limiters Applied',                value: v('limiters') },
+      { label: 'Databases Selected',              value: Array.from(selectedDBs).join(', ') || '—' },
+      { label: 'Database Rationale',              value: v('db_rationale') },
+      { label: 'Search Log',                      value: logRows },
+      { label: 'Search Modifications',            value: v('search_modifications') },
+      { label: 'Reflection: Results & Strategy',  value: v('reflection_1') },
+      { label: 'Reflection: Clinical Implication',value: v('reflection_3') }
+    ];
+
+    grid.innerHTML = items.map(function(it) {
+      return '<div class="summary-item">' +
+        '<div class="summary-item-head">' + it.label + '</div>' +
+        '<div class="summary-item-body">' + it.value.replace(/\n/g, '<br>') + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function finalSubmit() {
+    var elapsed = Math.round((Date.now() - stepStart) / 60000);
+    document.getElementById('finalTimeDisplay').textContent = elapsed || '~20';
+    document.getElementById('step-4').classList.remove('active');
+    document.getElementById('completionCard').style.display = 'block';
+    document.getElementById('completionCard').scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('progressFill').style.width = '100%';
+    document.querySelectorAll('.step-dot').forEach(function(d) { d.className = 'step-dot done'; });
+  }
+
+  updateProgress();
+</script>
+</body>
+</html>
